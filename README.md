@@ -1,0 +1,73 @@
+# frame-master-plugin-server-object
+
+Frame-Master plugin to expose server-side objects or functions to the client, with automatic serialization and dynamic fetching support. Enables seamless sharing of server logic or data with the client in Bun-based Frame-Master projects.
+
+## Installation
+
+```bash
+bun add frame-master-plugin-server-object superjson@2.2.6
+```
+
+## Usage
+
+```typescript
+import type { FrameMasterConfig } from "frame-master/server/types";
+import framemasterpluginserverobject from "frame-master-plugin-server-object";
+
+const config: FrameMasterConfig = {
+  HTTPServer: { port: 3000 },
+  plugins: [framemasterpluginserverobject()],
+};
+
+export default config;
+```
+
+## Features
+
+- Exposes server-side objects or functions to the client, using a configurable prefix (default: `Server`).
+- Supports both static (build-time) and dynamic (runtime) server object exports.
+- Automatically serializes and deserializes server objects using [superjson](https://github.com/blitz-js/superjson).
+- Dynamic server objects are fetched via a special API route and executed on the server at runtime.
+- Caches dynamic server object functions for efficient repeated access.
+- Configurable source directory and export prefixes.
+
+## How It Works
+
+1. During build, scans your source files for exports starting with a specified prefix (default: `Server`) or an optional dynamic prefix.
+2. Static server objects are serialized and inlined for client use.
+3. Dynamic server objects are replaced with a client function that fetches and executes the server object at runtime.
+4. A special server route is set up to handle dynamic object requests, executing the function and returning the result.
+
+## Options
+
+You can configure the plugin with the following options:
+
+```typescript
+framemasterpluginserverobject({
+  preffix: "Server", // Export prefix to identify server objects (default: "Server")
+  dynamicPreffix: "DynamicServer", // Optional dynamic prefix for runtime-fetched server objects
+  src: "src/server", // Optional base path to scan for server objects
+});
+```
+
+### Usecase
+
+```typescript
+export const DynamicServerGetter = async () => {
+  // SQL query or fetch external data
+  return await fetch("https://exemple.com/api").then((res) => res.json()); // must be serializable
+};
+
+export const ServerObject = Bun.file("./my-file.txt").text(); // must be serializable
+
+// client side
+console.log(ServerObject, await DynamicServerGetter());
+```
+
+## License
+
+MIT
+
+```
+
+```
