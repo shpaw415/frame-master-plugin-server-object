@@ -1,9 +1,16 @@
 import type { JavaScriptLoader } from "bun";
 import type { FrameMasterPlugin } from "frame-master/plugin";
 import { join, relative } from "path";
-import { verboseLog } from "frame-master/utils";
+import { isDev, verboseLog } from "frame-master/utils";
 import superJson from "superjson";
 import { name, version } from "../package.json";
+import type { masterRequest } from "frame-master/server/request";
+
+export type customParser = {
+  preffix: string;
+  parser: (data: unknown, req: masterRequest) => unknown;
+  buildParser?: (res: Response) => string;
+};
 
 export type ServerActionsPluginOptions = {
   /**
@@ -22,15 +29,36 @@ export type ServerActionsPluginOptions = {
    * Default: `undefined`.
    */
   dynamicPreffix?: string;
+
+  /**
+   * Custom parser for server Objects. Act like dynamicPreffix but with custom parsing logic.
+   *
+   * - `preffix` is the prefix to identify server Object that needs custom parsing.
+   * - `parser` is the function to parse the server Object.
+   * - `buildParser` is the function to transform the Server Object in build time. If not provided, `superjson` will be used.
+   *  @example```ts
+   * (res: Response) => res.text().then(data => require("path/to/my-module.ts").parser(data))
+   * ```
+   *
+   * Default: `undefined`.
+   */
+  customParser?: customParser;
   /**
    * The base path to scan for server Objects.
    */
   src?: string;
 };
 
-const DynamicServerObjectRoute = "/__server_object_dynamic/";
+export const DynamicServerObjectRoute = "/__server_object_dynamic/";
 
-const cachedActions = new Map<string, Record<string, Function>>();
+type DynamicServerActionFunction = (
+  ...args: [...unknown[], masterRequest]
+) => unknown;
+
+const cachedActions = new Map<
+  string,
+  Record<string, DynamicServerActionFunction>
+>();
 
 /**
  * Genarate Serialized server object that can be used on the client.
@@ -82,7 +110,9 @@ export default function ServerObjectPlugin(
                   fileContent =
                     (args.__chainedContents as string | undefined) ??
                     (await Bun.file(args.path).text());
-                  _module = await import(args.path);
+                  _module = await import(
+                    args.path + (isDev() ? `?t=${Date.now()}` : "")
+                  );
                 } catch (e) {
                   verboseLog(
                     "[ServerObjectPlugin] Skip virtual module:",
@@ -153,14 +183,14 @@ export default function ServerObjectPlugin(
                   const actionId = `__SERVER_DYNAMIC_${name}__`;
                   cachedActions.set(args.path, {
                     ...(cachedActions.get(args.path) ?? {}),
-                    [name]: _module[name] as Function,
+                    [name]: _module[name] as DynamicServerActionFunction,
                   });
                   try {
                     result = result.replace(
                       `"${actionId}"`,
-                      `() => fetch("${DynamicServerObjectRoute}${encodeURIComponent(
+                      `(...args) => fetch("${DynamicServerObjectRoute}${encodeURIComponent(
                         JSON.stringify({ name, path: args.path })
-                      )}").then(res => res.text()).then(data => require("superjson").parse(data))`
+                      )}", { method: "POST", body: require("superjson").stringify(args) }).then(res => res.text()).then(data => require("superjson").parse(data))`
                     );
                   } catch (e) {
                     throw new Error(
@@ -195,7 +225,9 @@ export default function ServerObjectPlugin(
           req.setResponse("Not Found", { status: 404 });
           return;
         }
-        const actionObject = _module[name] as Function | undefined;
+        const actionObject = _module[name] as
+          | DynamicServerActionFunction
+          | undefined;
         if (!actionObject) {
           req.setResponse("Not Found", { status: 404 });
           return;
@@ -204,7 +236,16 @@ export default function ServerObjectPlugin(
         try {
           if (typeof actionObject !== "function")
             throw new Error("[ServerObjectPlugin] Not a function");
-          body = superJson.stringify(await actionObject());
+          const args = superJson.parse<unknown[]>(await req.request.text()) as [
+            ...unknown[],
+            masterRequest
+          ];
+          const undefinedArgs = actionObject.length - args.length - 1;
+          for (let i = 0; i < undefinedArgs; i++) {
+            args.push(undefined);
+          }
+          args.push(req);
+          body = superJson.stringify(await actionObject(...args));
         } catch (e) {
           req.setResponse(JSON.stringify({ error: (e as Error).message }), {
             status: 500,

@@ -8,11 +8,11 @@
     "superjson": "^2.2.6"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "@types/react": "latest"
   },
   "exports": {
     ".": "./src/index.ts",
-    "./utils": "./src/utils.ts",
-    "./types": "./src/types.d.ts"
+    "./utils": "./src/utils.ts"
   }
 }

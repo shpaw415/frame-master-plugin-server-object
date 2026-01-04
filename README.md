@@ -30,13 +30,14 @@ export default config;
 - Dynamic server objects are fetched via a special API route and executed on the server at runtime.
 - Caches dynamic server object functions for efficient repeated access.
 - Configurable source directory and export prefixes.
+- Get Request in Dynamic Server Object with `getRequest(arguments)`.
 
 ## How It Works
 
 1. During build, scans your source files for exports starting with a specified prefix (default: `Server`) or an optional dynamic prefix.
 2. Static server objects are serialized and inlined for client use.
-3. Dynamic server objects are replaced with a client function that fetches and executes the server object at runtime.
-4. A special server route is set up to handle dynamic object requests, executing the function and returning the result.
+3. Dynamic server objects are replaced with a client function that fetches and executes the server object at runtime arguments must be serializable.
+4. A special server route is set up to handle dynamic object requests, executing the function and returning the result: `/__server_object_dynamic`
 
 ## Options
 
@@ -53,15 +54,15 @@ framemasterpluginserverobject({
 ### Usecase
 
 ```typescript
-export const DynamicServerGetter = async () => {
+export const DynamicServerGetter = async (id: string) => {
   // SQL query or fetch external data
-  return await fetch("https://exemple.com/api").then((res) => res.json()); // must be serializable
+  return await fetch(`https://exemple.com/api/${id}`).then((res) => res.json()); // must be serializable
 };
 
 export const ServerObject = Bun.file("./my-file.txt").text(); // must be serializable
 
 // client side
-console.log(ServerObject, await DynamicServerGetter());
+console.log(ServerObject, await DynamicServerGetter("random-id"));
 ```
 
 ## License
