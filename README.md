@@ -31,6 +31,9 @@ export default config;
 - Caches dynamic server object functions for efficient repeated access.
 - Configurable source directory and export prefixes.
 - Get Request in Dynamic Server Object with `getRequest(arguments)`.
+- Custom client-side parsers for advanced response handling with `customClientParser`.
+- Custom server-side parsers for build-time transformation with `customServerParser`.
+- Optional runtime parsing support for custom server parsers.
 
 ## How It Works
 
@@ -45,9 +48,29 @@ You can configure the plugin with the following options:
 
 ```typescript
 framemasterpluginserverobject({
-  preffix: "Server", // Export prefix to identify server objects (default: "Server")
-  dynamicPreffix: "DynamicServer", // Optional dynamic prefix for runtime-fetched server objects
+  prefix: "Server", // Export prefix to identify server objects (default: "Server")
+  dynamicPrefix: "DynamicServer", // Optional dynamic prefix for runtime-fetched server objects
   src: "src/server", // Optional base path to scan for server objects
+  customClientParser: [
+    {
+      prefix: "MyClient",
+      parser: ({ object, req, props }) => {
+        // Custom parsing logic for client-side response
+        return JSON.stringify(object);
+      },
+      buildParser: (res) => res.json(), // Optional: transform response at build time
+    },
+  ],
+  customServerParser: [
+    {
+      prefix: "MyServer",
+      parser: (object, filePath, objectName) => {
+        // Return string representation for client-side access
+        return JSON.stringify(object);
+      },
+      enableRuntimeParsing: false, // Enable runtime parsing (default: false)
+    },
+  ],
 });
 ```
 

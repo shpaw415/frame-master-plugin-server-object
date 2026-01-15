@@ -1,5 +1,5 @@
 import type { BodyInit, JavaScriptLoader } from "bun";
-import type { FrameMasterPlugin } from "frame-master/plugin";
+import { type FrameMasterPlugin } from "frame-master/plugin";
 import { join, relative } from "path";
 import { isDev, verboseLog } from "frame-master/utils";
 import superJson from "superjson";
@@ -160,7 +160,7 @@ export default function ServerObjectPlugin(
     version,
     requirement: {
       bunVersion: ">=1.3.0",
-      frameMasterVersion: ">=3.0.2",
+      frameMasterVersion: ">=3.1.0",
     },
     runtimePlugins: !runtimeParsingIsEnabled
       ? []
